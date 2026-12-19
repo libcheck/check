@@ -106,23 +106,6 @@ static void rcvmsg_update_loc(RcvMsg * rmsg, const char *file, int line);
 static RcvMsg *rcvmsg_create(void);
 void rcvmsg_free(RcvMsg * rmsg);
 
-typedef size_t (*pfun) (char **, CheckMsg *);
-typedef void (*upfun) (char **, CheckMsg *);
-
-static pfun pftab[] = {
-    (pfun) pack_ctx,
-    (pfun) pack_fail,
-    (pfun) pack_loc,
-    (pfun) pack_duration
-};
-
-static upfun upftab[] = {
-    (upfun) upack_ctx,
-    (upfun) upack_fail,
-    (upfun) upack_loc,
-    (upfun) upack_duration
-};
-
 int pack(enum ck_msg_type type, char **buf, CheckMsg * msg)
 {
     size_t len;
@@ -132,9 +115,24 @@ int pack(enum ck_msg_type type, char **buf, CheckMsg * msg)
     if(msg == NULL)
         return 0;
 
-    check_type(type, __FILE__, __LINE__);
-
-    len = pftab[type] (buf, msg);
+    switch (type)
+    {
+        case CK_MSG_CTX:
+            len = pack_ctx(buf, (CtxMsg *) msg);
+            break;
+        case CK_MSG_FAIL:
+            len = pack_fail(buf, (FailMsg *) msg);
+            break;
+        case CK_MSG_LOC:
+            len = pack_loc(buf, (LocMsg *) msg);
+            break;
+        case CK_MSG_DURATION:
+            len = pack_duration(buf, (DurationMsg *) msg);
+            break;
+        default:
+            eprintf("Bad message type arg %d", __FILE__, __LINE__, type);
+            return -1;
+    }
     if(len > (size_t) INT_MAX)
         eprintf("Value of len (" CK_FMT_ZU ") too big, max allowed %u\n",
                 __FILE__, __LINE__ - 3, len, INT_MAX);
@@ -153,9 +151,24 @@ int upack(char *buf, CheckMsg * msg, enum ck_msg_type *type)
 
     *type = upack_type(&buf);
 
-    check_type(*type, __FILE__, __LINE__);
-
-    upftab[*type] (&buf, msg);
+    switch (*type)
+    {
+        case CK_MSG_CTX:
+            upack_ctx(&buf, (CtxMsg *) msg);
+            break;
+        case CK_MSG_FAIL:
+            upack_fail(&buf, (FailMsg *) msg);
+            break;
+        case CK_MSG_LOC:
+            upack_loc(&buf, (LocMsg *) msg);
+            break;
+        case CK_MSG_DURATION:
+            upack_duration(&buf, (DurationMsg *) msg);
+            break;
+        default:
+            eprintf("Bad message type arg %d", __FILE__, __LINE__, *type);
+            return -1;
+    }
 
     diff = buf - obuf;
     if(diff > (ptrdiff_t) INT_MAX)
