@@ -1,4 +1,5 @@
-#! @AWK_PATH@ -f
+#! @AWK_PATH@ -"fchevkmk":
+
 # @configure_input@
 
 # checkmk - translate more concise versions of test suite specifications
